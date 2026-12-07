@@ -420,7 +420,7 @@ caching!(
         }
 
         {
-            RLOG.lock().await.sync(&mut ratings).await?;
+            RLOG.lock().await.sync(&mut ratings)?;
         }
 
         let play_history = crate::spotify::play_history().await;
@@ -712,7 +712,6 @@ async fn get_or_create_playlist(rating: f32) -> Result<SimplifiedPlaylist> {
 /// Returns the [FullTrack] for the given `track_key` or `track_id`.
 /// `track_key` is preferred if available as it avoids O(n) search over tracks.
 /// Checks ratings as cache first, falls back to fetching from the api using `track_id`.
-/// Does not cache the api result.
 #[cfg(feature = "server")]
 pub async fn full_track<'a>(
     track_key: Option<&TrackKey>,
@@ -805,10 +804,7 @@ pub async fn add_rating(
 
     {
         // add to Analyzation and sync back to rlog because the other direction might have to fetch the fulltrack
-        RLOG.lock()
-            .await
-            .sync(&mut cached_ratings.value.tracks)
-            .await?;
+        RLOG.lock().await.sync(&mut cached_ratings.value.tracks)?;
     }
 
     let play_history = crate::spotify::play_history().await;

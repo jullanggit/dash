@@ -43,7 +43,7 @@ impl RatingLog {
     }
 
     /// Sync between the rating log and spotify ratings (in-memory, doesn't add any tracks to actual playlists)
-    pub async fn sync(
+    pub fn sync(
         &mut self,
         spotify_ratings: &mut HashMap<TrackKey, (FullTrack, TrackAnalyzation)>,
     ) -> persister::Result<()> {
