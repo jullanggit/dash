@@ -1007,28 +1007,11 @@ caching_hashmap!(
     Duration::HOUR
 );
 
-structstruck::strike!(
-    #[structstruck::each[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]]
-    pub struct LastFmTopTagsResponse {
-        toptags: Option<pub struct LastFmTopTags {
-            tag: Vec<struct LastFmTag {
-                name: String,
-                count: u32,
-            }>,
-        }>,
-        error: Option<u8>,
-        message: Option<String>,
-    }
-);
-
-static LASTFM_API_KEY: LazyLock<String> = LazyLock::new(|| {
-    let dotenv = std::fs::read_to_string(".env").expect("Please set LASTFM_API_KEY in .env");
-    dotenv
-        .lines()
-        .find_map(|line| line.strip_prefix("LASTFM_API_KEY="))
-        .expect("Please set LASTFM_API_KEY in .env")
-        .to_string()
-});
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]
+struct LastFmTag {
+    name: String,
+    count: u32,
+}
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq, Hash)]
 struct LastFmTopTagsKey {
@@ -1041,63 +1024,11 @@ impl Display for LastFmTopTagsKey {
     }
 }
 
-#[cfg(feature = "server")]
-async fn lastfm_top_tags_inner(
-    key: LastFmTopTagsKey,
-    method: &str,
-) -> anyhow::Result<Vec<LastFmTag>> {
-    info!("Getting last.fm top tags for {key}");
-
-    let client = reqwest::Client::new();
-
-    retrying(
-        move |(key, client)| async move {
-            let response = client
-                .get("https://ws.audioscrobbler.com/2.0/")
-                .query(&[
-                    ("method", method),
-                    ("artist", &key.artist),
-                    ("track", &key.track),
-                    ("api_key", &LASTFM_API_KEY),
-                    ("format", "json"),
-                    ("autocorrect", "1"),
-                ])
-                .send()
-                .await
-                .map_err(rspotify_http::HttpError::Client)?;
-            if !response.status().is_success() {
-                return Err(ClientError::from(rspotify_http::HttpError::StatusCode(
-                    response,
-                )));
-            }
-
-            let deserialized = response
-                .json::<LastFmTopTagsResponse>()
-                .await
-                .map_err(rspotify_http::HttpError::Client)?;
-
-            match deserialized {
-                LastFmTopTagsResponse {
-                    toptags: Some(toptags),
-                    ..
-                } => Ok(toptags.tag),
-                LastFmTopTagsResponse { error: Some(6), .. } => Ok(Vec::new()), // not found
-                LastFmTopTagsResponse { error, message, .. } => Err(ClientError::Io(std::io::Error::other(
-                    format!("Failed to get last.fm top tags for {key}: error={error:?} message={message:?}")))),
-            }
-        },
-        (key.clone(), client),
-        RequestPermit::LastFmTopTags,
-    )
-    .await
-    .with_context(|| format!("Failed to get last.fm top tags for {key}"))
-}
-
 caching_hashmap!(
     lastfm_top_tags,
     LastFmTopTagsKey,
     Vec<LastFmTag>,
-    |key, _| lastfm_top_tags_inner(key, "track.getTopTags"),
+    |_, last| async { Ok(last.map_or_default(|last| last.value.clone())) }, // last.fm made their api premium-only, so no new tags can be fetched
     LASTFM_TOP_TAGS,
     Duration::weeks(4) // assume artists are mostly static
 );
@@ -1106,13 +1037,7 @@ caching_hashmap!(
     lastfm_artist_top_tags,
     String,
     Vec<LastFmTag>,
-    |key, _| lastfm_top_tags_inner(
-        LastFmTopTagsKey {
-            artist: key,
-            track: String::new()
-        },
-        "artist.getTopTags"
-    ),
+    |_, last| async { Ok(last.map_or_default(|last| last.value.clone())) }, // last.fm made their api premium-only, so no new tags can be fetched
     LASTFM_ARTIST_TOP_TAGS,
     Duration::weeks(4) // assume artists are mostly static
 );
