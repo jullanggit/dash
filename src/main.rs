@@ -56,9 +56,12 @@ const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
 fn main() {
     #[cfg(feature = "server")]
     dioxus::serve(|| async move {
-        use crate::spotify::{playback::handle_weighted_playback, scrobble};
+        use crate::spotify::{
+            handle_sorted_playlist, playback::handle_weighted_playback, scrobble,
+        };
 
         tokio::spawn(handle_weighted_playback());
+        tokio::spawn(handle_sorted_playlist());
         tokio::spawn(async {
             if let Err(e) = scrobble().await {
                 error!("Failed to scrobble: {e:#}");
