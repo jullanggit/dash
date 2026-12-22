@@ -12,3 +12,7 @@ mod rlog;
 mod scrobble;
 #[cfg(feature = "server")]
 pub use scrobble::*;
+#[cfg(feature = "server")]
+mod sorted_playlist;
+#[cfg(feature = "server")]
+pub use sorted_playlist::*;

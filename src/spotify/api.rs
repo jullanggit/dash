@@ -155,15 +155,14 @@ pub async fn spotify() -> &'static AuthCodeSpotify {
 }
 
 caching!(
-    rating_playlists,
-    Vec<(f32, Vec<SimplifiedPlaylist>)>,
+    user_playlists,
+    Vec<SimplifiedPlaylist>,
     |_, _| async move {
         let spotify = spotify().await;
-        let mut groups: Vec<(f32, Vec<SimplifiedPlaylist>)> = Vec::new();
 
-        trace!("Getting rating playlists");
+        trace!("Getting user playlists");
 
-        let mut response = paginate_retrying(
+        let response = paginate_retrying(
             move |offset| {
                 let spotify = spotify.clone();
                 async move {
@@ -177,8 +176,25 @@ caching!(
         )
         .await;
 
-        while let Some(result) = response.next().await {
-            let playlist = result.context("Error getting playlist")?;
+        Ok(response
+            .filter_map(async |p| p.ok())
+            .collect::<Vec<_>>()
+            .await)
+    },
+    pub USER_PLAYLISTS,
+    Duration::minutes(3)
+);
+
+caching!(
+    rating_playlists,
+    Vec<(f32, Vec<SimplifiedPlaylist>)>,
+    |_, _| async move {
+        let spotify = spotify().await;
+        let mut groups: Vec<(f32, Vec<SimplifiedPlaylist>)> = Vec::new();
+
+        trace!("Getting rating playlists");
+
+        for playlist in &user_playlists_server().await.value {
             if let Ok(rating) = playlist.name.parse::<f32>()
                 && (0.0..=5.0).contains(&rating)
             {
@@ -198,7 +214,7 @@ caching!(
         Ok(groups)
     },
     RATING_PLAYLISTS,
-    Duration::minutes(3)
+    Duration::seconds(30)
 );
 
 /// Paginates the given function, retrying any too-many-request errors.
@@ -683,6 +699,18 @@ async fn get_or_create_playlist(rating: f32) -> Result<SimplifiedPlaylist> {
     .context("Failed to create rating playlist")?;
     let playlist = simplified_playlist(&playlist);
 
+    let ret = USER_PLAYLISTS
+        .update_cache(&(), |playlists| {
+            let mut playlists = playlists.cloned().unwrap_or_default();
+            playlists.push(playlist.clone());
+            Some(playlists)
+        })
+        .await;
+
+    if let Err(e) = ret {
+        warn!("Failed to write newly created playlist to user playlists disk cache: {e:#}")
+    }
+
     let ret = RATING_PLAYLISTS
         .update_cache(&(), |playlists| {
             let mut playlists = playlists.cloned().unwrap_or_default();
@@ -703,7 +731,7 @@ async fn get_or_create_playlist(rating: f32) -> Result<SimplifiedPlaylist> {
         .await;
 
     if let Err(e) = ret {
-        warn!("Failed to write newly created playlist to disk cache: {e:#}")
+        warn!("Failed to write newly created playlist to rating playlists disk cache: {e:#}")
     }
 
     Ok(playlist)

@@ -30,10 +30,10 @@ where
 /// Set up statics and helper functions for caching.
 #[macro_export]
 macro_rules! caching {
-    ($fn_name:ident, $return:ty, $closure:expr, $const:ident, $interval:expr) => {
+    ($fn_name:ident, $return:ty, $closure:expr, $vis:vis $const:ident, $interval:expr) => {
         #[allow(clippy::crate_in_macro_def)]
         #[cfg(feature = "server")]
-        static $const: $crate::spotify::caching::SingleValueCache<$return> = $crate::spotify::caching::SingleValueCache {
+        $vis static $const: $crate::spotify::caching::SingleValueCache<$return> = $crate::spotify::caching::SingleValueCache {
             interval: $interval,
             name: stringify!($fn_name),
             updating: tokio::sync::Semaphore::const_new(1),
