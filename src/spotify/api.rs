@@ -1111,6 +1111,14 @@ pub async fn playback_selection(selection: PlaybackSelection) -> Result<()> {
 }
 
 #[server]
+pub async fn playback_rating_playlist_cutoff(rating_playlist_cutoff: f32) -> Result<()> {
+    update_playback_options(|options| {
+        options.rating_playlist_cutoff = rating_playlist_cutoff.clamp(0.0, 5.0)
+    })
+    .await
+}
+
+#[server]
 pub async fn playback_rating_cutoff(rating_cutoff: f32) -> Result<()> {
     update_playback_options(|options| options.rating_cutoff = rating_cutoff.clamp(0.0, 5.0)).await
 }

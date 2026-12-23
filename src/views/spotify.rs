@@ -4,8 +4,9 @@ use crate::{
     assert_authenticated,
     spotify::{
         add_rating, caching::use_server_fn, genres, playback_default_rating, playback_options,
-        playback_queue_size, playback_rating_cutoff, playback_selection,
-        rating_if_recently_rated as fetch_rating, use_playback_state, weighted_playback,
+        playback_queue_size, playback_rating_cutoff, playback_rating_playlist_cutoff,
+        playback_selection, rating_if_recently_rated as fetch_rating, use_playback_state,
+        weighted_playback,
     },
 };
 use dioxus::prelude::*;
@@ -465,12 +466,13 @@ fn PlaybackOptionsPanel(
         .clone()
         .and_then(Result::ok)
         .unwrap_or_default();
-    let (is_enabled, selection, rating_cutoff, default_rating, queue_size) = (
+    let (is_enabled, selection, rating_cutoff, rating_playlist_cutoff, default_rating, queue_size) = (
         current_playlist_id
             .as_ref()
             .is_some_and(|playlist_id| options.weighted_playback_enabled(playlist_id)),
         options.selection,
         options.rating_cutoff,
+        options.rating_playlist_cutoff,
         options.default_rating,
         options.queue_size,
     );
@@ -623,6 +625,17 @@ fn PlaybackOptionsPanel(
                 value: default_rating,
                 format: |v| format!("{v:.1}"),
                 set_value: playback_default_rating,
+                min: 0.,
+                max: 5.,
+                step: 0.1,
+                is_pending,
+                playback_options,
+            }
+            PlaybackSlider {
+                name: "Rating Playlist Cutoff",
+                value: rating_playlist_cutoff,
+                format: |v| format!("{v:.1}"),
+                set_value: playback_rating_playlist_cutoff,
                 min: 0.,
                 max: 5.,
                 step: 0.1,

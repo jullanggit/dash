@@ -26,6 +26,7 @@ pub struct PlaybackOptions {
     pub weighted_playback_playlists: HashSet<PlaylistId<'static>>,
     pub selection: PlaybackSelection,
     pub rating_cutoff: f32,
+    pub rating_playlist_cutoff: f32, // not really a playback option, but it's close enough ;)
     pub default_rating: f32,
     pub queue_size: u8,
 }
@@ -36,6 +37,7 @@ impl Default for PlaybackOptions {
             weighted_playback_playlists: HashSet::new(),
             selection: PlaybackSelection::Everything,
             rating_cutoff: 0.0,
+            rating_playlist_cutoff: 3.0,
             default_rating: 2.5,
             queue_size: 1,
         }
