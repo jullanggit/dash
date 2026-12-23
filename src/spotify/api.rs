@@ -435,6 +435,15 @@ caching!(
             }
         }
 
+        // attempt to fix `null` id's
+        for (key, (track, _)) in &mut ratings {
+            if track.id.is_none()
+                && let Some(id) = saved_tracks_server().await.value.get(key)
+            {
+                track.id = Some(id.clone());
+            }
+        }
+
         {
             RLOG.lock().await.sync(&mut ratings)?;
         }
